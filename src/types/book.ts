@@ -107,10 +107,16 @@ export function sheetValueToReadingStatus(value: string | undefined): ReadingSta
 }
 
 export function extractCoverUrl(notesOrCoverUrl: string, explicitCover?: string): string | undefined {
-  if (explicitCover && /^https?:\/\//i.test(explicitCover)) {
-    return explicitCover.replace(/^http:\/\//i, 'https://')
+  if (explicitCover) {
+    if (/^data:image\//i.test(explicitCover)) return explicitCover
+    if (/^https?:\/\//i.test(explicitCover)) {
+      return explicitCover.replace(/^http:\/\//i, 'https://')
+    }
   }
   const trimmed = notesOrCoverUrl.trim()
+  if (/^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed
+  }
   if (/^https?:\/\/\S+/i.test(trimmed)) {
     const firstToken = trimmed.split(/\s+/)[0]
     return firstToken.replace(/^http:\/\//i, 'https://')

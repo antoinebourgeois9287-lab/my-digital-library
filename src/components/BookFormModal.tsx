@@ -2,17 +2,20 @@ import {
   AlertTriangle,
   BookOpen,
   Calendar,
+  Camera,
   Check,
   Cloud,
   CloudOff,
+  ImagePlus,
   Loader2,
   Save,
   Trash2,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { BookLookupResult } from '../lib/googleBooks'
 import { extractCoverUrl, type Book, type BookFormValues, type ReadingStatus } from '../types/book'
+import { CoverCropModal } from './CoverCropModal'
 
 export interface BookFormInitialState {
   editingBook?: Book | null
@@ -121,11 +124,23 @@ export function BookFormModal({
   const [isSaving, setIsSaving] = useState(false)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [coverFailed, setCoverFailed] = useState(false)
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null)
+
+  const cameraInputRef = useRef<HTMLInputElement | null>(null)
+  const galleryInputRef = useRef<HTMLInputElement | null>(null)
 
   const coverUrl = extractCoverUrl(values.notesOrCoverUrl, editingBook?.coverUrl)
+  const isCustomCapturedCover = values.notesOrCoverUrl.trim().startsWith('data:image/')
   const duplicateMatch = values.isbn.trim()
     ? findDuplicateBook(values.isbn, values.title, values.author, editingBook?.id)
     : undefined
+
+  const handleCoverFileSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setPendingCropFile(file)
+  }
 
   const updateField = <K extends keyof BookFormValues>(key: K, value: BookFormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }))
@@ -429,20 +444,103 @@ export function BookFormModal({
               </div>
             </div>
 
-            {/* Sheet Extra Columns: Notes/Cover URL & Digital Link */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="book-notes-cover-input" className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Notes / Cover Image URL
-                </label>
-                <input
-                  id="book-notes-cover-input"
-                  type="text"
-                  value={values.notesOrCoverUrl}
-                  onChange={(e) => updateField('notesOrCoverUrl', e.target.value)}
-                  placeholder="https://… or personal notes"
-                  className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/20"
-                />
+            {/* Sheet Extra Columns: Cover Photo / Notes & Digital Link */}
+            <div className="space-y-4">
+              {/* Hidden native camera & gallery file pickers */}
+              <input
+                ref={cameraInputRef}
+                id="book-cover-camera-input"
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleCoverFileSelected}
+                className="hidden"
+              />
+              <input
+                ref={galleryInputRef}
+                id="book-cover-gallery-input"
+                type="file"
+                accept="image/*"
+                onChange={handleCoverFileSelected}
+                className="hidden"
+              />
+
+              <div className="rounded-xl border border-slate-800/90 bg-slate-950/50 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="book-notes-cover-input"
+                    className="text-xs font-semibold uppercase tracking-wider text-slate-400"
+                  >
+                    Notes / Cover Image URL
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      id="book-take-cover-photo-btn"
+                      type="button"
+                      onClick={() => cameraInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400/15 px-2.5 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-sky-400/30 transition-colors hover:bg-sky-400/25"
+                    >
+                      <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                      {coverUrl ? 'Retake Photo' : 'Take Cover Photo'}
+                    </button>
+                    <button
+                      id="book-upload-cover-photo-btn"
+                      type="button"
+                      onClick={() => galleryInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800"
+                    >
+                      <ImagePlus className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
+                      Upload
+                    </button>
+                  </div>
+                </div>
+
+                {isCustomCapturedCover ? (
+                  <div
+                    id="custom-cover-preview-card"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <img
+                        src={values.notesOrCoverUrl}
+                        alt="Cropped book cover"
+                        className="h-16 w-11 shrink-0 rounded-md border border-slate-700 object-cover shadow-sm"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-100">
+                          Custom cover photo ready
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          Cropped & straightened to book edges · Syncs to Google Sheets
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      id="book-remove-custom-cover-btn"
+                      type="button"
+                      onClick={() => updateField('notesOrCoverUrl', '')}
+                      className="shrink-0 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-rose-300"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <input
+                      id="book-notes-cover-input"
+                      type="text"
+                      value={values.notesOrCoverUrl}
+                      onChange={(e) => updateField('notesOrCoverUrl', e.target.value)}
+                      placeholder="Paste cover URL, write notes, or take a photo of the book…"
+                      className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/20"
+                    />
+                    {!coverUrl && (
+                      <p className="text-[11px] leading-relaxed text-slate-400">
+                        No cover found? Tap <strong className="text-slate-200">Take Cover Photo</strong> on your phone to automatically detect the 4 corners of the book and crop it cleanly.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -527,6 +625,17 @@ export function BookFormModal({
           </div>
         </form>
       </div>
+
+      {pendingCropFile && (
+        <CoverCropModal
+          file={pendingCropFile}
+          onCancel={() => setPendingCropFile(null)}
+          onConfirm={(croppedDataUrl) => {
+            updateField('notesOrCoverUrl', croppedDataUrl)
+            setPendingCropFile(null)
+          }}
+        />
+      )}
     </div>
   )
 }
