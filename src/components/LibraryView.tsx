@@ -78,6 +78,16 @@ function getRelevantDateLabel(book: Book): string | null {
   return null
 }
 
+function hasMissingInfo(book: Book): boolean {
+  return (
+    !book.author.trim() ||
+    !book.genre.trim() ||
+    !book.language.trim() ||
+    !book.pageCount ||
+    !book.coverUrl
+  )
+}
+
 function BookCover({ book, size = 'card' }: { book: Book; size?: 'card' | 'list' }) {
   const [failed, setFailed] = useState(false)
   const dims = size === 'card' ? 'h-32 w-22 sm:h-36 sm:w-24' : 'h-16 w-12'
@@ -103,12 +113,15 @@ function BookCover({ book, size = 'card' }: { book: Book; size?: 'card' | 'list'
   return (
     <div
       aria-hidden="true"
-      className={`${dims} flex shrink-0 flex-col items-center justify-center rounded-lg border border-slate-800 bg-gradient-to-br from-slate-800 to-slate-900 px-2 text-center shadow-inner`}
+      className={`${dims} flex shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-slate-700/80 bg-gradient-to-br from-slate-800/80 to-slate-900 px-2 text-center shadow-inner`}
     >
-      <BookOpen className="mb-1 h-4 w-4 text-sky-400/80" />
+      <BookOpen className="mb-1 h-4 w-4 text-sky-400/75" />
       <span className="font-display text-xs font-bold tracking-wider text-slate-300">
         {initials || 'BK'}
       </span>
+      {size === 'card' && (
+        <span className="mt-1 text-[10px] text-slate-500 line-through">Cover</span>
+      )}
     </div>
   )
 }
@@ -128,6 +141,7 @@ export function LibraryView({
 }: LibraryViewProps) {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [missingInfoOnly, setMissingInfoOnly] = useState(false)
   const [genreFilter, setGenreFilter] = useState<string>('all')
   const [sortBy, setSortBy] = useState<SortOption>('recent')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
@@ -147,6 +161,11 @@ export function LibraryView({
     return summary
   }, [books])
 
+  const missingInfoCount = useMemo(
+    () => books.filter((book) => hasMissingInfo(book)).length,
+    [books],
+  )
+
   const genres = useMemo(() => {
     const set = new Set<string>()
     for (const book of books) {
@@ -159,6 +178,9 @@ export function LibraryView({
     const term = query.trim().toLowerCase()
     const matches = books.filter((book) => {
       if (statusFilter !== 'all' && getDisplayBadgeStatus(book) !== statusFilter) {
+        return false
+      }
+      if (missingInfoOnly && !hasMissingInfo(book)) {
         return false
       }
       if (genreFilter !== 'all' && book.genre.trim() !== genreFilter) {
@@ -180,7 +202,7 @@ export function LibraryView({
       if (sortBy === 'pages') return (b.pageCount ?? 0) - (a.pageCount ?? 0)
       return b.updatedAt.localeCompare(a.updatedAt)
     })
-  }, [books, genreFilter, query, sortBy, statusFilter])
+  }, [books, genreFilter, missingInfoOnly, query, sortBy, statusFilter])
 
   const statusTabs: Array<{ id: StatusFilter; label: string }> = [
     { id: 'all', label: 'All' },
@@ -416,6 +438,23 @@ export function LibraryView({
               </button>
             )
           })}
+
+          {missingInfoCount > 0 && (
+            <button
+              id="filter-missing-info"
+              type="button"
+              onClick={() => setMissingInfoOnly((prev) => !prev)}
+              aria-pressed={missingInfoOnly}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                missingInfoOnly
+                  ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-500/40'
+                  : 'border border-dashed border-slate-700 bg-[#0F172A] text-slate-400 hover:border-slate-600 hover:text-slate-200'
+              }`}
+            >
+              <span>Missing Info</span>
+              <span className="opacity-75">{missingInfoCount}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -458,6 +497,7 @@ export function LibraryView({
               onClick={() => {
                 setQuery('')
                 setStatusFilter('all')
+                setMissingInfoOnly(false)
                 setGenreFilter('all')
               }}
               className="mt-4 rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
@@ -513,20 +553,58 @@ export function LibraryView({
                     <h3 className="line-clamp-2 text-sm font-bold leading-snug text-slate-50 group-hover:text-sky-300 transition-colors">
                       {book.title}
                     </h3>
-                    {book.author && (
+                    {book.author.trim() ? (
                       <p className="truncate text-xs text-slate-400">{book.author}</p>
+                    ) : (
+                      <p
+                        title="Missing author — tap to edit"
+                        className="truncate text-xs text-slate-500/85 line-through"
+                      >
+                        Author
+                      </p>
                     )}
                   </div>
 
                   <div className="space-y-1.5 pt-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-                      {book.genre && (
-                        <span className="truncate rounded-md bg-slate-800/90 px-2 py-0.5 text-slate-300">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-400">
+                      {book.genre.trim() ? (
+                        <span className="max-w-full truncate rounded-md bg-slate-800/90 px-2 py-0.5 text-slate-300">
                           {book.genre}
                         </span>
+                      ) : (
+                        <span
+                          title="Missing genre — tap to edit"
+                          className="rounded-md border border-dashed border-slate-700/80 bg-slate-900/50 px-2 py-0.5 text-slate-500/90 line-through"
+                        >
+                          Genre
+                        </span>
                       )}
-                      {book.language && <span>{book.language}</span>}
-                      {book.pageCount && <span>· {book.pageCount} pp</span>}
+
+                      {book.language.trim() ? (
+                        <span>{book.language}</span>
+                      ) : (
+                        <span
+                          title="Missing language — tap to edit"
+                          className="text-slate-500/90 line-through"
+                        >
+                          Language
+                        </span>
+                      )}
+
+                      <span aria-hidden="true" className="text-slate-600">
+                        ·
+                      </span>
+
+                      {book.pageCount ? (
+                        <span>{book.pageCount} pp</span>
+                      ) : (
+                        <span
+                          title="Missing page count — tap to edit"
+                          className="text-slate-500/90 line-through"
+                        >
+                          Pages
+                        </span>
+                      )}
                     </div>
                     {dateLabel && (
                       <p className="flex items-center gap-1 text-[11px] text-slate-500">
@@ -574,16 +652,45 @@ export function LibraryView({
                       {badge.label}
                     </span>
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-slate-400">
-                    {[
-                      book.author || 'Unknown author',
-                      book.genre,
-                      book.language,
-                      book.pageCount ? `${book.pageCount} pp` : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-400">
+                    {book.author.trim() ? (
+                      <span className="truncate">{book.author}</span>
+                    ) : (
+                      <span className="text-slate-500/90 line-through">Author</span>
+                    )}
+                    <span aria-hidden="true" className="text-slate-600">
+                      ·
+                    </span>
+                    {book.genre.trim() ? (
+                      <span className="truncate">{book.genre}</span>
+                    ) : (
+                      <span className="text-slate-500/90 line-through">Genre</span>
+                    )}
+                    <span aria-hidden="true" className="text-slate-600">
+                      ·
+                    </span>
+                    {book.language.trim() ? (
+                      <span>{book.language}</span>
+                    ) : (
+                      <span className="text-slate-500/90 line-through">Language</span>
+                    )}
+                    <span aria-hidden="true" className="text-slate-600">
+                      ·
+                    </span>
+                    {book.pageCount ? (
+                      <span>{book.pageCount} pp</span>
+                    ) : (
+                      <span className="text-slate-500/90 line-through">Pages</span>
+                    )}
+                    {!book.coverUrl && (
+                      <>
+                        <span aria-hidden="true" className="text-slate-600">
+                          ·
+                        </span>
+                        <span className="text-slate-500/90 line-through">Cover</span>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
