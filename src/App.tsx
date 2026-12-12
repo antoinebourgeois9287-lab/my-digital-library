@@ -61,11 +61,20 @@ export function App() {
     return () => window.clearTimeout(timer)
   }, [toastMessage, swStatus])
 
+  const handleOneTapSync = useCallback(() => {
+    void library.syncOrConnectToSheets().catch((err) => {
+      if (err instanceof Error && err.message === 'MISSING_CLIENT_ID') {
+        setSyncModalOpen(true)
+      }
+    })
+  }, [library])
+
   return (
     <AppShell
       activeSection={activeSection}
       onSelectSection={setActiveSection}
       onOpenScanner={() => setActiveSection('scanner')}
+      onSyncNow={handleOneTapSync}
       onOpenGoogleSync={() => setSyncModalOpen(true)}
       isOnline={isOnline}
       isGoogleConnected={library.isGoogleConnected}
@@ -88,9 +97,7 @@ export function App() {
           onAddManual={() => setBookFormState({})}
           onEditBook={(book) => setBookFormState({ editingBook: book })}
           onOpenSyncSettings={() => setSyncModalOpen(true)}
-          onSyncNow={() => {
-            void library.syncWithCloud()
-          }}
+          onSyncNow={handleOneTapSync}
         />
       )}
 
@@ -112,9 +119,7 @@ export function App() {
             onEditDuplicate={(existingBook) => setBookFormState({ editingBook: existingBook })}
             onQueueOfflineIsbn={library.queueOfflineIsbn}
             onRemoveOfflineIsbn={library.removeOfflineQueueItem}
-            onSyncOfflineQueue={() => {
-              void library.syncWithCloud()
-            }}
+            onSyncOfflineQueue={handleOneTapSync}
           />
         </Suspense>
       )}

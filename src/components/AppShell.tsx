@@ -6,6 +6,7 @@ import {
   Menu,
   RefreshCw,
   ScanBarcode,
+  Settings2,
   Wifi,
   WifiOff,
   X,
@@ -18,6 +19,7 @@ interface AppShellProps {
   activeSection: NavSection
   onSelectSection: (section: NavSection) => void
   onOpenScanner: () => void
+  onSyncNow: () => void
   onOpenGoogleSync: () => void
   isOnline: boolean
   isGoogleConnected: boolean
@@ -38,6 +40,7 @@ export function AppShell({
   activeSection,
   onSelectSection,
   onOpenScanner,
+  onSyncNow,
   onOpenGoogleSync,
   isOnline,
   isGoogleConnected,
@@ -58,7 +61,7 @@ export function AppShell({
     <div className="flex min-h-dvh flex-col bg-[#0B1120] text-slate-50">
       {/* Sticky Top Navigation Bar */}
       <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0F172A]/95 backdrop-blur-md safe-top">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-2.5 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           {/* Brand */}
           <button
             id="nav-brand-btn"
@@ -98,21 +101,26 @@ export function AppShell({
           </nav>
 
           {/* Right actions */}
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Google Sheets Sync Button */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Direct One-Tap Sync to Google Sheets Button */}
             <button
-              id="nav-google-sync-btn"
+              id="nav-sync-now-btn"
               type="button"
-              onClick={onOpenGoogleSync}
+              disabled={!isOnline || isSyncing}
+              onClick={onSyncNow}
               title={
-                isGoogleConnected
-                  ? 'Connected to Google Sheets'
-                  : 'Connect Google Drive to sync your library'
+                pendingCount > 0
+                  ? `Sync ${pendingCount} pending item(s) to Google Sheets`
+                  : isGoogleConnected
+                    ? 'Sync with Google Sheets now'
+                    : 'Sign in & sync to Google Sheets'
               }
-              className={`relative inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors sm:px-3 ${
-                isGoogleConnected
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
-                  : 'border-slate-700/80 bg-slate-800/80 text-slate-200 hover:bg-slate-800'
+              className={`relative inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors active:scale-[0.98] disabled:opacity-50 sm:px-3 ${
+                pendingCount > 0
+                  ? 'border-amber-400/50 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
+                  : isGoogleConnected
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
+                    : 'border-slate-700/80 bg-slate-800/80 text-slate-200 hover:bg-slate-800'
               }`}
             >
               {isSyncing ? (
@@ -120,16 +128,26 @@ export function AppShell({
               ) : isGoogleConnected ? (
                 <Cloud className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
               ) : (
-                <CloudOff className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <CloudOff className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
               )}
-              <span className="hidden sm:inline">
-                {isSyncing ? 'Syncing' : isGoogleConnected ? 'Synced' : 'Google Sync'}
-              </span>
+              <span>{isSyncing ? 'Syncing' : 'Sync'}</span>
               {pendingCount > 0 && (
                 <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-slate-950">
                   {pendingCount}
                 </span>
               )}
+            </button>
+
+            {/* Google Sync Settings Modal Button */}
+            <button
+              id="nav-google-sync-btn"
+              type="button"
+              onClick={onOpenGoogleSync}
+              aria-label="Google Sheets sync settings"
+              title="Google Sheets sync settings"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            >
+              <Settings2 className="h-4 w-4" aria-hidden="true" />
             </button>
 
             {canInstall && (

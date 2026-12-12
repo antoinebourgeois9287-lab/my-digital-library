@@ -4,6 +4,7 @@ import { lookupBookByIsbn } from '../lib/googleBooks'
 import {
   appendBookToSheet,
   fetchBooksFromSheet,
+  preloadGoogleIdentityScript,
   requestGoogleOAuthToken,
   revokeGoogleToken,
   updateBookInSheet,
@@ -11,12 +12,15 @@ import {
 } from '../lib/googleSheets'
 import { canonicalIsbnKey, cleanIsbn } from '../lib/isbn'
 import {
+  clearGoogleSession,
   extractSpreadsheetId,
   loadBooks,
+  loadGoogleSession,
   loadLastSyncAt,
   loadOfflineIsbnQueue,
   loadSyncSettings,
   saveBooks,
+  saveGoogleSession,
   saveLastSyncAt,
   saveOfflineIsbnQueue,
   saveSyncSettings,
@@ -45,7 +49,7 @@ export function useLibraryStore(isOnline: boolean, onNotify?: (message: string) 
   const [syncSettings, setSyncSettings] = useState<GoogleSyncSettings>(() =>
     loadSyncSettings(),
   )
-  const [googleAuth, setGoogleAuth] = useState<GoogleAuthResult | null>(null)
+  const [googleAuth, setGoogleAuth] = useState<GoogleAuthResult | null>(() => loadGoogleSession())
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncError, setSyncError] = useState<string | null>(null)
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(() => loadLastSyncAt())
@@ -68,6 +72,11 @@ export function useLibraryStore(isOnline: boolean, onNotify?: (message: string) 
 
   useEffect(() => {
     authRef.current = googleAuth
+    if (googleAuth) {
+      saveGoogleSession(googleAuth)
+    } else {
+      clearGoogleSession()
+    }
   }, [googleAuth])
 
   useEffect(() => {
@@ -76,11 +85,20 @@ export function useLibraryStore(isOnline: boolean, onNotify?: (message: string) 
   }, [syncSettings])
 
   useEffect(() => {
+    if (isOnline && syncSettings.clientId) {
+      void preloadGoogleIdentityScript().catch(() => {
+        // Handled cleanly if script cannot load yet
+      })
+    }
+  }, [isOnline, syncSettings.clientId])
+
+  useEffect(() => {
     if (!googleAuth) return
     const msRemaining = Math.max(0, googleAuth.expiresAt - Date.now() - 15_000)
     const timer = window.setTimeout(() => {
       setGoogleAuth(null)
       authRef.current = null
+      clearGoogleSession()
     }, msRemaining)
     return () => window.clearTimeout(timer)
   }, [googleAuth])
@@ -272,6 +290,15 @@ export function useLibraryStore(isOnline: boolean, onNotify?: (message: string) 
         return { book: syncedBook, syncedToSheet: true, notice }
       } catch (err) {
         const normalized = normalizeApiError(err)
+        if (normalized.status === 401) {
+          setGoogleAuth(null)
+          authRef.current = null
+          clearGoogleSession()
+          const notice = 'Saved locally — Google session expired. Tap Sync to Sheets to push.'
+          setSyncError(notice)
+          onNotify?.(notice)
+          return { book: draft, syncedToSheet: false, notice }
+        }
         setSyncError(normalized.message)
         const notice = `Saved locally — Google Sheets sync queued (${normalized.message}).`
         onNotify?.(notice)
@@ -461,15 +488,23 @@ export function useLibraryStore(isOnline: boolean, onNotify?: (message: string) 
         }
       } catch (err) {
         const normalized = normalizeApiError(err)
-        setSyncError(normalized.message)
-        const message = `Sync failed: ${normalized.message}`
-        onNotify?.(message)
+        if (normalized.status === 401) {
+          setGoogleAuth(null)
+          authRef.current = null
+          clearGoogleSession()
+          const msg = 'Google session expired. Tap Sync to Sheets to reconnect.'
+          setSyncError(msg)
+          onNotify?.(msg)
+        } else {
+          setSyncError(normalized.message)
+          onNotify?.(`Sync failed: ${normalized.message}`)
+        }
         return {
           resolvedOfflineIsbns,
           pushedToSheet,
           pulledFromSheet,
           skippedDuplicates,
-          message,
+          message: normalized.message,
         }
       } finally {
         setIsSyncing(false)
@@ -479,19 +514,44 @@ export function useLibraryStore(isOnline: boolean, onNotify?: (message: string) 
   )
 
   const connectGoogleDrive = useCallback(
-    async (override?: Partial<GoogleSyncSettings>) => {
+    async (override?: Partial<GoogleSyncSettings>, prompt: 'consent' | '' = '') => {
       setSyncError(null)
       if (override) {
         updateSyncSettings(override)
       }
-      const auth = await requestGoogleOAuthToken(settingsRef.current.clientId, 'consent')
+      const auth = await requestGoogleOAuthToken(settingsRef.current.clientId, prompt)
       setGoogleAuth(auth)
       authRef.current = auth
+      saveGoogleSession(auth)
       await syncWithCloud(auth)
       return auth
     },
     [syncWithCloud, updateSyncSettings],
   )
+
+  const syncOrConnectToSheets = useCallback(async () => {
+    if (!isOnline) {
+      onNotify?.('You are offline. Books are saved locally and will sync when reconnected.')
+      return
+    }
+    const activeAuth = authRef.current
+    const hasValidAuth = Boolean(activeAuth && activeAuth.expiresAt > Date.now() + 15_000)
+    if (hasValidAuth) {
+      await syncWithCloud(activeAuth)
+      return
+    }
+    if (!settingsRef.current.clientId) {
+      onNotify?.('Add your Google Client ID in Sync Settings first.')
+      throw new Error('MISSING_CLIENT_ID')
+    }
+    try {
+      await connectGoogleDrive(undefined, '')
+    } catch (err) {
+      const normalized = normalizeApiError(err)
+      setSyncError(normalized.message)
+      onNotify?.(`Google sync failed: ${normalized.message}`)
+    }
+  }, [connectGoogleDrive, isOnline, onNotify, syncWithCloud])
 
   const disconnectGoogleDrive = useCallback(() => {
     if (authRef.current?.accessToken) {
@@ -499,6 +559,7 @@ export function useLibraryStore(isOnline: boolean, onNotify?: (message: string) 
     }
     setGoogleAuth(null)
     authRef.current = null
+    clearGoogleSession()
     onNotify?.('Disconnected from Google Drive.')
   }, [onNotify])
 
@@ -538,5 +599,6 @@ export function useLibraryStore(isOnline: boolean, onNotify?: (message: string) 
     connectGoogleDrive,
     disconnectGoogleDrive,
     syncWithCloud,
+    syncOrConnectToSheets,
   }
 }

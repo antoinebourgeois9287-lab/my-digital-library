@@ -206,6 +206,38 @@ export function LibraryView({
 
         <div className="flex flex-wrap items-center gap-2">
           <button
+            id="library-sync-sheets-btn"
+            type="button"
+            disabled={!isOnline || isSyncing}
+            onClick={onSyncNow}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors active:scale-[0.98] disabled:opacity-50 sm:text-sm ${
+              totalPendingCount > 0
+                ? 'border-amber-400/50 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
+                : isGoogleConnected
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
+                  : 'border-slate-700 bg-slate-800/80 text-slate-100 hover:bg-slate-800'
+            }`}
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${
+                isSyncing
+                  ? 'animate-spin text-sky-400'
+                  : totalPendingCount > 0
+                    ? 'text-amber-300'
+                    : isGoogleConnected
+                      ? 'text-emerald-400'
+                      : 'text-sky-400'
+              }`}
+              aria-hidden="true"
+            />
+            <span>{isSyncing ? 'Syncing…' : 'Sync to Sheets'}</span>
+            {totalPendingCount > 0 && (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-slate-950">
+                {totalPendingCount}
+              </span>
+            )}
+          </button>
+          <button
             id="library-add-manual-btn"
             type="button"
             onClick={onAddManual}
@@ -241,35 +273,33 @@ export function LibraryView({
               ({offlineQueue.length > 0 ? `${offlineQueue.length} offline ISBN(s)` : ''}
               {offlineQueue.length > 0 && totalPendingCount - offlineQueue.length > 0 ? ', ' : ''}
               {totalPendingCount - offlineQueue.length > 0
-                ? `${totalPendingCount - offlineQueue.length} book update(s)`
+                ? `${totalPendingCount - offlineQueue.length} book(s) saved locally`
                 : ''}
-              ) waiting to sync with Google Sheets.
+              ) waiting to sync to your Google Sheet.
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {isGoogleConnected ? (
-              <button
-                type="button"
-                disabled={!isOnline || isSyncing}
-                onClick={onSyncNow}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-                Sync Now
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenSyncSettings}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-                Connect Google Sheets
-              </button>
-            )}
+            <button
+              id="library-banner-sync-btn"
+              type="button"
+              disabled={!isOnline || isSyncing}
+              onClick={onSyncNow}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              {isSyncing ? 'Syncing…' : 'Sync to Sheets Now'}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSyncSettings}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-slate-950/40 px-2.5 py-1.5 text-xs font-medium text-amber-200 hover:bg-slate-950/70"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+              Settings
+            </button>
           </div>
         </div>
       )}

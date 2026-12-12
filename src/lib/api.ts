@@ -36,8 +36,11 @@ export function normalizeApiError(error: unknown): ApiErrorPayload {
         isOffline: true,
       }
     }
+    const googleMessage = (
+      error.response?.data as { error?: { message?: string } } | undefined
+    )?.error?.message
     return {
-      message: error.message || 'Network request failed.',
+      message: googleMessage || error.message || 'Network request failed.',
       status: error.response?.status,
     }
   }

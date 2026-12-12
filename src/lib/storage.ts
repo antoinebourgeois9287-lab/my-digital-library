@@ -10,6 +10,53 @@ const BOOKS_KEY = 'mdl_library_books_v1'
 const OFFLINE_ISBNS_KEY = 'mdl_offline_isbn_queue_v1'
 const SYNC_SETTINGS_KEY = 'mdl_google_sync_settings_v1'
 const LAST_SYNC_KEY = 'mdl_last_sync_at_v1'
+const GOOGLE_AUTH_KEY = 'mdl_google_auth_session_v1'
+
+export interface StoredGoogleSession {
+  accessToken: string
+  expiresAt: number
+  profile: {
+    email: string
+    name: string
+    picture?: string
+  }
+}
+
+export function loadGoogleSession(): StoredGoogleSession | null {
+  try {
+    const raw = localStorage.getItem(GOOGLE_AUTH_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<StoredGoogleSession>
+    if (
+      typeof parsed.accessToken !== 'string' ||
+      typeof parsed.expiresAt !== 'number' ||
+      !parsed.profile?.email ||
+      parsed.expiresAt <= Date.now() + 15_000
+    ) {
+      localStorage.removeItem(GOOGLE_AUTH_KEY)
+      return null
+    }
+    return parsed as StoredGoogleSession
+  } catch {
+    return null
+  }
+}
+
+export function saveGoogleSession(session: StoredGoogleSession): void {
+  try {
+    localStorage.setItem(GOOGLE_AUTH_KEY, JSON.stringify(session))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearGoogleSession(): void {
+  try {
+    localStorage.removeItem(GOOGLE_AUTH_KEY)
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function loadBooks(): Book[] {
   try {
