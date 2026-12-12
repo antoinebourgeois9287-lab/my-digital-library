@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="160" y1="140" x2="360" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Open book / library catalog mark -->
+  <path d="M126 154C126 140.745 136.745 130 150 130H226C242.569 130 256 143.431 256 160V364C256 351.85 246.15 342 234 342H150C136.745 342 126 331.255 126 318V154Z" fill="#F8FAFC"/>
+  <path d="M386 154C386 140.745 375.255 130 362 130H286C269.431 130 256 143.431 256 160V364C256 351.85 265.85 342 278 342H362C375.255 342 386 331.255 386 318V154Z" fill="#E2E8F0"/>
+  <!-- Spine & catalog barcode lines -->
+  <rect x="252" y="152" width="8" height="212" rx="4" fill="#0F172A" opacity="0.22"/>
+  <rect x="158" y="176" width="66" height="14" rx="7" fill="#0F172A"/>
+  <rect x="158" y="206" width="48" height="12" rx="6" fill="#64748B"/>
+  <!-- Scan / ISBN accent bars on right page -->
+  <rect x="288" y="176" width="10" height="72" rx="5" fill="url(#accent)"/>
+  <rect x="306" y="176" width="6" height="72" rx="3" fill="#0F172A"/>
+  <rect x="320" y="176" width="14" height="72" rx="5" fill="#0F172A"/>
+  <rect x="342" y="176" width="8" height="72" rx="4" fill="url(#accent)"/>
+  <!-- Scan laser indicator line -->
+  <rect x="278" y="274" width="82" height="10" rx="5" fill="url(#accent)"/>
+  <rect x="158" y="274" width="66" height="10" rx="5" fill="#CBD5E1"/>
+</svg>
