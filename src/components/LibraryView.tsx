@@ -13,6 +13,7 @@ import {
   Search,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { formatPlannedMonth } from '../lib/dates'
 import {
   getDisplayBadgeStatus,
   type Book,
@@ -72,7 +73,7 @@ function getRelevantDateLabel(book: Book): string | null {
     return `Started ${book.startedDate}`
   }
   if (book.plannedDate) {
-    return `Planned ${book.plannedDate}`
+    return `Planned ${formatPlannedMonth(book.plannedDate, 'short')}`
   }
   return null
 }

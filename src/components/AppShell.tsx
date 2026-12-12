@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
-export type NavSection = 'library' | 'scanner' | 'status'
+export type NavSection = 'library' | 'plan' | 'scanner' | 'status'
 
 interface AppShellProps {
   activeSection: NavSection
@@ -32,6 +32,7 @@ interface AppShellProps {
 
 const NAV_ITEMS: Array<{ id: NavSection; label: string }> = [
   { id: 'library', label: 'Library' },
+  { id: 'plan', label: 'Plan' },
   { id: 'scanner', label: 'Scanner' },
   { id: 'status', label: 'PWA & Offline' },
 ]

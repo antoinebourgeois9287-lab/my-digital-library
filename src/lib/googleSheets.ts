@@ -1,4 +1,5 @@
 import { apiClient } from './api'
+import { normalizePlannedMonth } from './dates'
 import {
   extractCoverUrl,
   readingStatusToSheetValue,
@@ -256,7 +257,7 @@ export async function fetchBooksFromSheet(
       pageCount: Number.isFinite(parsedPages) && parsedPages > 0 ? parsedPages : null,
       genre: (row[5] ?? '').trim(),
       status: sheetValueToReadingStatus(row[6]),
-      plannedDate: normalizeSheetDate(row[7]),
+      plannedDate: normalizePlannedMonth(row[7]),
       startedDate: normalizeSheetDate(row[8]),
       finishedDate: normalizeSheetDate(row[9]),
       notesOrCoverUrl,

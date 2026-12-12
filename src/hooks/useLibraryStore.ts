@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { normalizeApiError } from '../lib/api'
+import { normalizePlannedMonth } from '../lib/dates'
 import { lookupBookByIsbn } from '../lib/googleBooks'
 import {
   appendBookToSheet,
@@ -215,7 +216,7 @@ export function useLibraryStore(isOnline: boolean, onNotify?: (message: string) 
         pageCount,
         genre: values.genre.trim(),
         status: values.status,
-        plannedDate: values.plannedDate.trim(),
+        plannedDate: normalizePlannedMonth(values.plannedDate),
         startedDate: values.startedDate.trim(),
         finishedDate: values.finishedDate.trim(),
         notesOrCoverUrl,

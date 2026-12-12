@@ -14,8 +14,10 @@ import { AppShell, type NavSection } from './components/AppShell'
 import { BookFormModal, type BookFormInitialState } from './components/BookFormModal'
 import { GoogleSyncModal } from './components/GoogleSyncModal'
 import { LibraryView } from './components/LibraryView'
+import { PlanView } from './components/PlanView'
 import { useLibraryStore } from './hooks/useLibraryStore'
 import { usePwaState } from './hooks/usePwaState'
+import type { Book } from './types/book'
 
 const ScannerScreen = lazy(() =>
   import('./components/ScannerScreen').then((module) => ({
@@ -69,6 +71,29 @@ export function App() {
     })
   }, [library])
 
+  const handleAssignBookToMonth = useCallback(
+    async (book: Book, plannedMonth: string) => {
+      await library.saveBook(
+        {
+          isbn: book.isbn,
+          title: book.title,
+          author: book.author,
+          language: book.language,
+          pageCount: book.pageCount != null ? String(book.pageCount) : '',
+          genre: book.genre,
+          status: book.status,
+          plannedDate: plannedMonth,
+          startedDate: book.startedDate,
+          finishedDate: book.finishedDate,
+          notesOrCoverUrl: book.notesOrCoverUrl || book.coverUrl || '',
+          digitalLink: book.digitalLink,
+        },
+        book,
+      )
+    },
+    [library],
+  )
+
   return (
     <AppShell
       activeSection={activeSection}
@@ -98,6 +123,18 @@ export function App() {
           onEditBook={(book) => setBookFormState({ editingBook: book })}
           onOpenSyncSettings={() => setSyncModalOpen(true)}
           onSyncNow={handleOneTapSync}
+        />
+      )}
+
+      {activeSection === 'plan' && (
+        <PlanView
+          books={library.books}
+          onEditBook={(book) => setBookFormState({ editingBook: book })}
+          onAssignBookToMonth={handleAssignBookToMonth}
+          onAddNewBookForMonth={(plannedMonth) =>
+            setBookFormState({ defaultPlannedDate: plannedMonth })
+          }
+          onOpenScanner={() => setActiveSection('scanner')}
         />
       )}
 
@@ -227,7 +264,9 @@ export function App() {
           findDuplicateBook={library.findDuplicateBook}
           onSave={async (values, editingBook) => {
             await library.saveBook(values, editingBook)
-            setActiveSection('library')
+            if (activeSection === 'scanner') {
+              setActiveSection('library')
+            }
           }}
           onDelete={(book) => {
             library.deleteLocalBook(book.id)

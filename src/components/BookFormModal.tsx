@@ -13,6 +13,12 @@ import {
   X,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
+import {
+  MONTH_NAMES,
+  makePlannedMonth,
+  normalizePlannedMonth,
+  parsePlannedMonthParts,
+} from '../lib/dates'
 import type { BookLookupResult } from '../lib/googleBooks'
 import { extractCoverUrl, type Book, type BookFormValues, type ReadingStatus } from '../types/book'
 import { CoverCropModal } from './CoverCropModal'
@@ -20,6 +26,7 @@ import { CoverCropModal } from './CoverCropModal'
 export interface BookFormInitialState {
   editingBook?: Book | null
   isbn?: string
+  defaultPlannedDate?: string
   lookup?: BookLookupResult | null
   lookupNote?: string
 }
@@ -68,6 +75,8 @@ const GENRE_SUGGESTIONS = [
   'Essays',
 ]
 
+const DEFAULT_PLAN_YEAR = new Date().getFullYear()
+
 function todayIsoDate(): string {
   const now = new Date()
   const year = now.getFullYear()
@@ -77,7 +86,7 @@ function todayIsoDate(): string {
 }
 
 function buildInitialFormValues(initialState: BookFormInitialState): BookFormValues {
-  const { editingBook, isbn, lookup } = initialState
+  const { editingBook, isbn, defaultPlannedDate, lookup } = initialState
   if (editingBook) {
     return {
       isbn: editingBook.isbn,
@@ -87,7 +96,7 @@ function buildInitialFormValues(initialState: BookFormInitialState): BookFormVal
       pageCount: editingBook.pageCount != null ? String(editingBook.pageCount) : '',
       genre: editingBook.genre,
       status: editingBook.status,
-      plannedDate: editingBook.plannedDate,
+      plannedDate: normalizePlannedMonth(editingBook.plannedDate),
       startedDate: editingBook.startedDate,
       finishedDate: editingBook.finishedDate,
       notesOrCoverUrl: editingBook.notesOrCoverUrl || editingBook.coverUrl || '',
@@ -102,7 +111,7 @@ function buildInitialFormValues(initialState: BookFormInitialState): BookFormVal
     pageCount: lookup?.pageCount != null ? String(lookup.pageCount) : '',
     genre: lookup?.genre ?? '',
     status: 'not_read',
-    plannedDate: '',
+    plannedDate: normalizePlannedMonth(defaultPlannedDate),
     startedDate: '',
     finishedDate: '',
     notesOrCoverUrl: lookup?.coverUrl ?? '',
@@ -399,24 +408,87 @@ export function BookFormModal({
             </div>
 
             {/* Reading Dates */}
-            <div className="space-y-2.5 rounded-xl border border-slate-800/90 bg-slate-950/50 p-4">
+            <div className="space-y-3 rounded-xl border border-slate-800/90 bg-slate-950/50 p-4">
               <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
                 <Calendar className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
                 Reading Dates
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label htmlFor="book-planned-date" className="mb-1 block text-xs font-medium text-slate-300">
-                    Planned Date
-                  </label>
-                  <input
-                    id="book-planned-date"
-                    type="date"
-                    value={values.plannedDate}
-                    onChange={(e) => updateField('plannedDate', e.target.value)}
-                    className="w-full rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/20 [color-scheme:dark]"
-                  />
-                </div>
+
+              {/* Planned Month & Year (no day needed) */}
+              {(() => {
+                const parsed = parsePlannedMonthParts(values.plannedDate)
+                const selectedMonth = parsed ? String(parsed.month) : ''
+                const selectedYear = parsed ? parsed.year : DEFAULT_PLAN_YEAR
+                const yearChoices = Array.from({ length: 8 }, (_, i) => DEFAULT_PLAN_YEAR - 1 + i)
+                if (parsed && !yearChoices.includes(parsed.year)) {
+                  yearChoices.push(parsed.year)
+                  yearChoices.sort((a, b) => a - b)
+                }
+
+                return (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="book-planned-month" className="text-xs font-medium text-slate-300">
+                        Planned Month & Year
+                      </label>
+                      {parsed && (
+                        <button
+                          id="book-planned-clear-btn"
+                          type="button"
+                          onClick={() => updateField('plannedDate', '')}
+                          className="text-[11px] font-medium text-slate-400 hover:text-slate-200"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-5 gap-2">
+                      <select
+                        id="book-planned-month"
+                        aria-label="Planned reading month"
+                        value={selectedMonth}
+                        onChange={(e) => {
+                          const m = Number(e.target.value)
+                          if (!m) {
+                            updateField('plannedDate', '')
+                          } else {
+                            updateField('plannedDate', makePlannedMonth(selectedYear, m))
+                          }
+                        }}
+                        className="col-span-3 rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/20"
+                      >
+                        <option value="">Not planned</option>
+                        {MONTH_NAMES.map((name, idx) => (
+                          <option key={name} value={String(idx + 1)}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        id="book-planned-year"
+                        aria-label="Planned reading year"
+                        disabled={!selectedMonth}
+                        value={String(selectedYear)}
+                        onChange={(e) => {
+                          const y = Number(e.target.value)
+                          const m = Number(selectedMonth) || 1
+                          updateField('plannedDate', makePlannedMonth(y, m))
+                        }}
+                        className="col-span-2 rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/20 disabled:opacity-45"
+                      >
+                        {yearChoices.map((year) => (
+                          <option key={year} value={String(year)}>
+                            {year}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )
+              })()}
+
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="book-started-date" className="mb-1 block text-xs font-medium text-slate-300">
                     Started Date
