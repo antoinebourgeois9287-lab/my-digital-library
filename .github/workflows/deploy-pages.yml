@@ -33,8 +33,8 @@ jobs:
       - name: Build production PWA
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || '816251049168-8cmpmi6mqarpkbs0ath1d1qv5q045vbo.apps.googleusercontent.com' }}
-          VITE_GOOGLE_SHEET_ID: ${{ vars.VITE_GOOGLE_SHEET_ID || '1h4jfJ85DyORym5i7W11yneijRg9m2pRgy8GFOuueb94' }}
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_SHEET_ID: ${{ secrets.VITE_GOOGLE_SHEET_ID }}
           VITE_GOOGLE_SHEET_NAME: ${{ vars.VITE_GOOGLE_SHEET_NAME || 'Sheet1' }}
         run: npm run build
 

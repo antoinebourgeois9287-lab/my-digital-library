@@ -59,9 +59,7 @@ export interface GoogleUserProfile {
   picture?: string
 }
 
-export const DEFAULT_SPREADSHEET_ID =
-  import.meta.env.VITE_GOOGLE_SHEET_ID ||
-  '1h4jfJ85DyORym5i7W11yneijRg9m2pRgy8GFOuueb94'
+export const DEFAULT_SPREADSHEET_ID = import.meta.env.VITE_GOOGLE_SHEET_ID || ''
 
 export const DEFAULT_SHEET_NAME =
   import.meta.env.VITE_GOOGLE_SHEET_NAME || 'Sheet1'
